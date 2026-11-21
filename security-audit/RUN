@@ -1,14 +1,37 @@
-# Examples of how to run the processing script
+# !/bin/bash
+# 
+# =============================================================================
+# READ ALL THE OPTIONS, DO NOT JUST RUN THIS FILE
+# 
+# This file contains examples of how to run the processing script
 #   Environment
-#     rawdatafiles directory: contains output of collect_server_details.sh for one or more servers
-#     results directory: will have the results, entrypoint index.html
-#     archive directory: optionally take an archive snapshot of the results into here
+#     rawdatafiles directory: contains output of collect_server_details.sh for
+#                             one or more servers
+#     results directory:      will have the results, entrypoint index.html
+#     archive directory:      optionally take an archive snapshot of the results
+#                             into this directory if that option is used
 #
+# IMPORTANT
+#   You would normally only run the process all (default in this example file)
+#   on first use or if the processing script version is updated.
+#   In regular use you would have a batch job (cron or other scheduler) that
+#   runs daily to use the "--checkchanged=process" run option to only process
+#   changed data collection files (and of course have scheduled jobs on all your
+#   servers to run maybe twice a week at staggered intervals and a job on the
+#   processing server to retrieve the files... the key thing is avoid processing
+#   all your servers every day, stagger them across a week or more).
+#   Processing is very CPU intensive, your desktop fans will hit max speed and
+#   you want to minimise how long they stay like that :-).
+# =============================================================================
 
 #--------------------------------------------------------------------------------
 # DEFAULT processing: process all server collection datafiles in the --datadir directory.
 # Results stored in directory 'results'
 # Results archived into directory 'archive'
+# NOTE: you would probably only do this once, and after that just changed or
+#       individual servers (ie: if you have 10 servers and only one changes
+#       you would not want to process all 10 again)... BUT also do it if the
+#       processing scriot version is updated to get new features/checks.
 #--------------------------------------------------------------------------------
 bash bin/process_server_details.sh --datadir=rawdatafiles --archivedir=archive 
 #bash bin/process_server_details.sh --datadir=rawdatafiles    # or with no archive
@@ -16,24 +39,48 @@ bash bin/process_server_details.sh --datadir=rawdatafiles --archivedir=archive
 #bash bin/process_server_details.sh --datadir=rawdatafiles --archivedir=archive --loghistory=yes
 
 #--------------------------------------------------------------------------------
-# Example of processing updates to a single server named phoenix
+# Example of processing updates to a single server named phoenix.
+# The main use of this function is to test custom file changes for a single
+# server without pointlessly re-processing any of the others
+# NOTE: IMPORTANT - if the processing script version has been updated this WILL
+#       require all other servers to be re-processed to the latest version also.
+#       A check to trigger that had to be put somewhere and I decided that during
+#       a manual single server run where a prompt could be replied to was better
+#       than the batch option for check changed processing which should never prompt
 #--------------------------------------------------------------------------------
 #bash bin/process_server_details.sh --datadir=rawdatafiles --oneserver=phoenix
 
 #--------------------------------------------------------------------------------
 # 1st line is an example of checking if there are new datafiles to process,
 # 2nd line is checking and processing any new datafiles found
+# NOTE: IMPORTANT - this is intended for regular use where you only want minimal
+#       processing overhead and only care about changed files, as such it does
+#       not check (unlike individual server processing) if a new processing
+#       version is in use.
+#       Intention is this is used for sites that regularly drop in a few servers
+#       a day (ie: I stagger mine so maybe 3 servers colected per day and over
+#       a week all are finally procesed) to be processed as scheduled daily batch
+#       job and eventually all are processed with the new version; but it does
+#       mean for a period of time new checks that may have been implemented will
+#       not show in your results for older data captures.
 #--------------------------------------------------------------------------------
 #bash bin/process_server_details.sh --datadir=rawdatafiles --checkchanged=list
 #bash bin/process_server_details.sh --datadir=rawdatafiles --checkchanged=process [--loghistory=yes]
 
 #--------------------------------------------------------------------------------
-# example of just refresing the index page
+# example of just refreshing the index page
 # this is intended to be used where you have multiple servers doing processing
 # and have copied the contents of the results directory into this servers
 # results directory (and ideally file files from --datadir also or those results
 # will be deleted on the next full processing run).
 # While the --datadir is ignored in this case it is still a required parm
+# USAGE JUSTIFICATION - can be used to
+# - sometmes I want to see all the kernel versions on the index page, but not
+#   all the time so it is not my default
+# - quickly refresh the index to see what new data is available on the index 
+#   page (although as you are already on the command line the --checkchanged=list
+#   will do that as well
+# - for my debugging use, to check changes made to the index page layout
 #--------------------------------------------------------------------------------
 #bash bin/process_server_details.sh --datadir=rawdatafiles --indexonly=yes
 #
@@ -41,17 +88,17 @@ bash bin/process_server_details.sh --datadir=rawdatafiles --archivedir=archive
 #bash bin/process_server_details.sh --datadir=rawdatafiles --indexonly=yes --indexkernel=yes
 
 #--------------------------------------------------------------------------------
-# You should never need this, debug processing
-# If used process a max of one server or the output debug.log file will be
-# huge.
-#--------------------------------------------------------------------------------
-#echo "To see what is going on 'tail -f debug.log' while I am debugging"
-#bash -x bin/process_server_details.sh --datadir=rawdatafiles > debug.log 2>&1
-#
-#--------------------------------------------------------------------------------
 # If the server is rebooted, or the script is broken out of, the lockfile will
-# hand around and prevent future runs, so I added these to make removing the
+# hang around and prevent future runs, so I added these to make removing the
 # lockfile easier.
 #--------------------------------------------------------------------------------
 #bash bin/process_server_details.sh --listlock
 #bash bin/process_server_details.sh --clearlock
+#
+#--------------------------------------------------------------------------------
+# YOU SHOULD NEVER USE THIS, BUT I NEED IT SOMETIMES FOR DEBUGGING
+# If used process a max of one server or the output debug.log file will be
+# huge.
+#--------------------------------------------------------------------------------
+#bash -x bin/process_server_details.sh --datadir=rawdatafiles > debug.log 2>&1
+#bash -x bin/process_server_details.sh --datadir=rawdatafiles --oneserver=vosprey4 > debug.log 2>&1

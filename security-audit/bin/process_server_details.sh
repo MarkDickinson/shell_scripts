@@ -100,6 +100,7 @@
 #      F.3 - sshd configuration checks
 #      F.4 - selinux configuration checks
 #      F.5 - last patched date within nn days (optional, only if MUST_PATCH_WITHIN_DAYS=nn in custom file)
+#      F.6 - rehel family collctions only check for rpmnew files
 #   G. Report on custom file used (if any)
 #   H. Firewall rule checks to determine if open ports in the firewall
 #      rules match ports actualy in use on the server
@@ -587,6 +588,19 @@
 #                   (2) Added a new UNSET_ALLOWED_NOCOLON=@keyword@ custom
 #                       file keywork to allow UNSET_VAR to be used on
 #                       'keyword' lines that do not terminate with a :
+# MID: 2026/11/14 - Version 0.29 -- Unchanged, display only changes
+#                   (1) Include last date server was patched in the
+#                       main index page for easy reference. On that plus
+#                       server summary page show it in red [only if] if the
+#                       server custom file has set a max unpatched days limit.
+#                   (2) if MUST_PATCH_WITHIN_DAYS is not set in a custom
+#                       file a default of 60 days is used instead of skipping
+#                       the check, should not have any effect unless you are
+#                       very lax on server patching
+# MID: 2026/11/21 - Version 0.30 
+#                   (1) If the collector was run on a rhel family server
+#                       it may have found .rpmnew files we need to
+#                       report on as the server admin should review those.
 #
 # ======================================================================
 # defaults that can be overridden by user supplied parameters
@@ -598,6 +612,7 @@ INDEXKERNEL="no"    # default is to not include kernel versions on main index pa
 CHECKCHANGE=""      # default nothing, depending on parms may be list or process
 ONLYLOCKOPERATION="no"  # default is normal processing
 LOGHISTORY="no"     # default is not to use the log history function (added in 0.29)
+MUST_PATCH_WITHIN_DAYS="60"  # <-- not yet cutomisable by parm, use server custom files
 while [[ $# -gt 0 ]];
 do
    parm=$1
@@ -647,7 +662,7 @@ do
 done
 
 # defaults that we need to set, not user overrideable
-PROCESSING_VERSION="0.29"
+PROCESSING_VERSION="0.30"
 MYDIR=`dirname $0`
 MYNAME=`basename $0`
 cd ${MYDIR}                           # all prcessing relative to script bin directory
@@ -1939,6 +1954,25 @@ write_key_server_info() {
    last_patched=`grep "LAST_PATCHED_DATE=" ${SRCDIR}/secaudit_${hostid}.txt | awk -F\= {'print $2'}`
    if [ "${last_patched}." != "." ];    # only if a collector version that provides it (V0.28+)
    then
+      # Only if the custom file wants to alert on late patches will we
+      # think about changing the colour. CUSTOMFILE is not set at this
+      # point as only the raw data was needed until V0.29+ when I wanted
+      # to highlight late patching
+      if [ "${CUSTOMFILE}." != "."  ];
+      then
+         max_days_nopatch=`grep "^MUST_PATCH_WITHIN_DAYS=" ${CUSTOMFILE} | awk -F\= {'print $2'}`
+         if [ "${max_days_nopatch}." == "." ];
+         then
+            max_days_nopatch="${MUST_PATCH_WITHIN_DAYS}"   # use script default
+         fi
+         days_since_patched=`days_in_the_past_num "${last_patched}"`
+         if [ ${days_since_patched} -gt ${max_days_nopatch} ];
+         then
+            last_patched="<span style=\"color:red;\">${last_patched}</span>"
+         fi
+      fi
+      echo "<tr><td>Last Patched</td><td>${last_patched}</td></tr>" >> ${targetfile}
+   else
       echo "<tr><td>Last Patched</td><td>${last_patched}</td></tr>" >> ${targetfile}
    fi
    echo "<tr><td>ProcessVersion</td><td>${PROCESSING_VERSION}</td></tr>" >> ${targetfile}
@@ -4672,6 +4706,8 @@ EOF
 #      F.3.4 - SSH embedded commands
 #      F.3.5 - SSH listen address
 #      F.4 - selinux config checks
+#      F.5 - check last fate server was patched
+#      F.6 - rpmnew file checks (rhel family only)
 # ----------------------------------------------------------
 extract_appendix_f_files() {
    hostid="$1"
@@ -5090,6 +5126,22 @@ build_appendix_f() {
          echo "<p>This server was last patched on ${last_patched}, ${days_since_patched} days ago."  >> ${htmlfile}
          echo "This is within the ${max_days_nopatch} day limit.</p>"  >> ${htmlfile}
       fi
+   fi
+
+   # Any .rpmnew files found ?. We collect those if the collector was run on
+   # a rhel family server
+   rpmnew_count=`grep "^RPMNEW_FILE=" ${SRCDIR}/secaudit_${hostid}.txt | wc -l`
+   if [ ${rpmnew_count} -gt 0 ];
+   then
+      echo "<h2>F.6 - Unmanaged RPMNEW files</h2>" >> ${htmlfile}
+      echo "<p>There are ${rpmnew_count} .rpmnew files on the server. This indicates the server admin has not been managing package updates properly.</p>" >> ${htmlfile}
+      echo "<p><span style=\"color:red;\">alert count incremented: changes to supplied package config files need to be reviewed as they may contain new features or security parameters</span>.</p>" >> ${htmlfile}
+      inc_counter ${hostid} alert_count
+      log_alert_detail ${hostid} "Server has unmanaged rpmnew files"
+      echo "<p>These are the .rpmnew files found, investigate these and merge any important changes into the servers customised files.</p>" >> ${htmlfile}
+      echo "<pre>" >> ${htmlfile}
+      grep "^RPMNEW_FILE=" ${SRCDIR}/secaudit_${hostid}.txt | awk -F\= {'print $2'} >> ${htmlfile}
+      echo "</pre>" >> ${htmlfile}
    fi
 
    # Close the appendix page
@@ -6403,9 +6455,9 @@ build_main_index_page() {
    echo "<tr bgcolor=\"${colour_banner}\"><td>Server Name</td><td>" >> ${htmlfile}
    if [ "${INDEXKERNEL}." == "yes." ];
    then
-      echo "Alerts</td><td>Warnings</td><td>Snapshot Date<br />(valid for N days)</td><td>Last Date<br />Processed</td><td>File<br />ScanLevel</td><td>Collector<br />Version</td><td>OS Kernel<br />Version</td></tr>" >> ${htmlfile}
+	   echo "Alerts</td><td>Warnings</td><td>Snapshot Date<br />(valid for N days)</td><td>Last Patched<br />(maxdays)</td><td>Last Date<br />Processed</td><td>Scan<br />Level</td><td>Collector<br />Version</td><td>OS Kernel<br />Version</td></tr>" >> ${htmlfile}
    else
-      echo "Alerts</td><td>Warnings</td><td>Snapshot Date<br />(valid for N days)</td><td>Last Date<br />Processed</td><td>File<br />ScanLevel</td><td>Collector Version</td></tr>" >> ${htmlfile}
+	   echo "Alerts</td><td>Warnings</td><td>Snapshot Date<br />(valid for N days)</td><td>Last Patched<br />(maxdays)</td><td>Last Date<br />Processed</td><td>Scan<br />Level</td><td>Collector<br /> Version</td></tr>" >> ${htmlfile}
    fi
    # NOTE: dataline here is the directory name found, we create a index entry for each server directory
    find ${RESULTS_DIR}/* -type d | while read dataline    # /* avoids getting root directory
@@ -6456,6 +6508,28 @@ build_main_index_page() {
             then
                kernelversion="${osversion}"
                osversion="old collector version was used"
+            fi
+            last_patched=`grep "LAST_PATCHED_DATE" ${SRCDIR}/secaudit_${dataline}.txt | awk -F\= {'print $2'}`
+            if [ "${last_patched}." == "." ];   # backward compatability check
+            then
+               last_patched=="update<br />collector"
+            else
+               if [ "${CUSTOMFILE}." != "." ];
+               then
+                  # Only if the custom file wants to alert on late patches will we
+                  # think about changing the colour
+                  max_days_nopatch=`grep "^MUST_PATCH_WITHIN_DAYS=" ${CUSTOMFILE} | awk -F\= {'print $2'}`
+                  if [ "${max_days_nopatch}." == "." ];
+                  then
+                     max_days_nopatch="${MUST_PATCH_WITHIN_DAYS}"  # use script default
+                  fi
+                  days_since_patched=`days_in_the_past_num "${last_patched}"`
+                  if [ ${days_since_patched} -gt ${max_days_nopatch} ];
+                  then
+                     last_patched="<span style=\"color:red;\">${last_patched}</span>"
+                  fi
+               fi
+               # else leave value as text without colours :-)
             fi
          fi
          if [ -f ${RESULTS_DIR}/${dataline}/last_processing_date ];
@@ -6611,11 +6685,12 @@ build_main_index_page() {
                fi
             fi
          fi
+	 echo "<td>${last_patched} (${max_days_nopatch})</td>" >> ${htmlfile}
          if [ "${INDEXKERNEL}." == "yes." ];
          then
             echo "<td>${lastprocdate}</td><td>${scanlevel}</td><td>V${extractversion}</td><td>${kernelversion}<br />${osversion}</td></tr>" >> ${htmlfile}
          else
-            echo "<td>${lastprocdate}</td><td>${scanlevel}</td><td>Collector V${extractversion}</td></tr>" >> ${htmlfile}
+            echo "<td>${lastprocdate}</td><td>${scanlevel}</td><td>V${extractversion}</td></tr>" >> ${htmlfile}
          fi
 
          # update global totals for report summary
@@ -6631,7 +6706,7 @@ build_main_index_page() {
    alerts=`cat ${RESULTS_DIR}/global_alert_totals`
    warns=`cat ${RESULTS_DIR}/global_warn_totals`
    echo "<tr bgcolor=\"${colour_banner}\"><td>TOTALS:</td><td>${alerts}</td><td>${warns}</td>" >> ${htmlfile}
-   echo "<td bgcolor=\"lightblue\" colspan=\"2\"><small>&copy Mark Dickinson, 2004-2026</small></td>" >> ${htmlfile}
+   echo "<td bgcolor=\"lightblue\" colspan=\"3\"><small>&copy Mark Dickinson, 2004-2026</small></td>" >> ${htmlfile}
    if [ "${INDEXKERNEL}." == "yes." ];
    then
       echo "<td colspan=\"3\">Processing script V${PROCESSING_VERSION}</td></tr>" >> ${htmlfile}

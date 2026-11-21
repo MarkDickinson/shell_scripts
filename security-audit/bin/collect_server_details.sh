@@ -213,13 +213,17 @@
 # 2026/07/10 - Version 0.29
 #              Version bump just to match processing script bump, no
 #              script changes.
+# 2026/11/21 - Version 0.30
+#          (1) if collector is run on a rhel family server added
+#              collection of any .rpmnew files as that indicates
+#              the admin is not properly managing package updates
 #
 # ======================================================================
 # Added the below PATH as when run by cron no files under /usr/sbin were
 # being found (like iptables and nft).
 export PATH=$PATH:/usr/sbin
 
-EXTRACT_VERSION="0.29"    # capture script version
+EXTRACT_VERSION="0.30"    # capture script version
 MAX_SYSSCAN=""            # default is no limit parameter
 SCANLEVEL_USED="FullScan" # default scanlevel status for collection file
 BACKUP_ETC="no"           # default is NOT to tar up etc
@@ -1050,6 +1054,8 @@ done
 # Find from /, no limiting on mount points as we want all suid files
 # ======================================================================
 timestamp_action "collecting suid file details"
+# do not use -mount (or xdev) as there may be suid files in seperate
+# user home dirs or on external disks.
 find / -type f -perm -4000 -exec ls -la {} \; 2>/dev/null | while read dataline
 do
    echo "SUID_FILE=${dataline}" >> ${LOGFILE}
@@ -1088,6 +1094,23 @@ extract_as_unique_lines ${ALL_DIR_LIST} | while read extractdirname
 do
    find_orphans "${extractdirname}"
 done
+
+# ======================================================================
+# For rhel only see if any .rpmnew files have been left lying around.
+# On rhel servers is a user has customised a config fie new package
+# ones will be saved as .rpmnew, admins are expected to examine these
+# and examine and merge if needed any changes. If these files are left
+# lying around then that has not been done and any package security
+# hardening defaults they added may not have been applied.
+# ======================================================================
+if [ "${OSfamilyName}." == "Rhel." ];
+then
+   timestamp_action "searching for unmanaged .rpmnew files"
+   find / -mount -type f -name "*rpmnew" | while read fname
+   do
+      echo "RPMNEW_FILE=${fname}" >> ${LOGFILE}
+   done
+fi
 
 # ======================================================================
 # Are cron.allow and cron.deny being used ?

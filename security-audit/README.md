@@ -43,6 +43,7 @@ These scripts are _slow_ to run and cpu intensive as they are bash shell scripts
 * [Directories that must exist for processing](#directories-that-must-exist-for-processing)
 * [Using the scripts](#using-the-scripts)
 * [Example of the main index produced from processing](#example-of-the-main-index-produced-from-processing)
+* [Example of the server index produced from processing](#example-of-the-server-index-produced-from-processing)
 * [Planned Enhancements](#planned-enhancements)
 
 
@@ -214,7 +215,7 @@ The results will be in the results directory, the toplevel is index.html.
 Look at the file RUN for examples of all available processing script options.
 
 
-## Example of the index produced from processing
+## Example of the main index produced from processing
 
 ![Main Index Page](./readme_images/main_index_example.png)
 
@@ -224,8 +225,7 @@ Most fields are self explainatory, requiring a mention are the points below
   which in turn have links to details on each check performed for the server
 * the alerts field will have text in green if OK and red if not, note fields in green
   that have alerts have a (N) column also which is the number of expected (never to be fixed)
-  alerts as coded as descriptions in the server customisation file and a link to the description
-  of all alerts expected, exact match to actual alerts for it to be considered acceptable
+  and the number within (N) links to the reasons why from the server customisation file
 * if new collector data files timestamped more recenly than the last processing for that server
   are available they will be shown as 'New data ready' in the warning color
 * if any server collected data files are over N days old they will be highlighted in the alert
@@ -233,6 +233,21 @@ Most fields are self explainatory, requiring a mention are the points below
   processing server, default is 14 days before considered obsolete but may be overidden on a per
   server basis with number of days actually configured in the custom file as (N) shown after the
   snapshot date
+* the last patched date field will be red text if it exceeds the number of days set in the
+  server custom file, default 60 if not overridden, value set is within the ().
+  tip: I normally use 20 in a OS include file used by the OS type adjusted with
+  individual server custom files if needed)
+
+## Example of the server index produced from processing
+
+![Server Index Page](./readme_images/server_index_example.png)
+
+This page will have a server summary box at the top, then a table listing the
+check appendix sections, each line has are links to the detailed results for
+each appendix to see what the alerts and warnings are for.
+
+The appendix list summary entries will be green if no issues, yellow if only warnings
+were found, and red (well orange) it alerts were found that need action.
 
 ## Planned Enhancements
 
