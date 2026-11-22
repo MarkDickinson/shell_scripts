@@ -14,10 +14,12 @@ and processing script versions the same but still works if you do not.
 Noteable changes implemented between version 0.29 and version 0.30 are
 -------------------------------------------------------------------------------------
 (1) further rework of the main index page to add addional info
-(2) for rhel family servers .rpmnew files are now checked for and an alert raised
+(2) for rhel family servers rpmnew|rpmsave files are now checked for and an alert raised
     if any are found, as an admin should be reviewing those and merging any updates
-    into he files they customised that caused the files to be saved as rpmnew. That
+    into the files they customised that caused the files to be saved as rpmnew. That
     has been added as I have been very slack and have a few lying around to sort out.
+(3) for debian family servers .dpkg-dist|new|old|bak fiels are searched for for
+    the same reason as above
 
 -------------------------------------------------------------------------------------
 Changes made to 0.29 without a version bump

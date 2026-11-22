@@ -217,6 +217,10 @@
 #          (1) if collector is run on a rhel family server added
 #              collection of any .rpmnew files as that indicates
 #              the admin is not properly managing package updates
+# 2026/11/22 - Version 0.30 - Version unchanged
+#          (1) if collector is run on a debian family server added
+#              collection of any .dpkg-dist|new|old|bak files as that
+#              indicates the admin is not properly managing package updates
 #
 # ======================================================================
 # Added the below PATH as when run by cron no files under /usr/sbin were
@@ -1097,7 +1101,7 @@ done
 
 # ======================================================================
 # For rhel only see if any .rpmnew files have been left lying around.
-# On rhel servers is a user has customised a config fie new package
+# On rhel servers if a user has customised a config fie new package
 # ones will be saved as .rpmnew, admins are expected to examine these
 # and examine and merge if needed any changes. If these files are left
 # lying around then that has not been done and any package security
@@ -1106,10 +1110,50 @@ done
 if [ "${OSfamilyName}." == "Rhel." ];
 then
    timestamp_action "searching for unmanaged .rpmnew files"
-   find / -mount -type f -name "*rpmnew" | while read fname
+   find /etc -mount -type f -name "*\.rpmnew" | while read fname
    do
       echo "RPMNEW_FILE=${fname}" >> ${LOGFILE}
    done
+   find /etc -mount -type f -name "*\.rpmsave" | while read fname
+   do
+      echo "RPMNEW_FILE=${fname}" >> ${LOGFILE}
+   done
+fi
+# ======================================================================
+# For Debian only see if any .dpkg-dist|new|bak|old files have been left
+# lying around.
+# On debian servers if a user has customised a config fie new package
+# ones will be saved as dist|new if the admin replied to the upgrade
+# prompt to keep the customised one, or the customised one moved to
+# old|bak if teh admin requested the package one replace the custom one.
+# The admin should examine and merge if needed any changes.
+# If these files are left lying around then that has not been done and
+# any package security hardening defaults they added may not have been
+# applied.
+# ======================================================================
+if [ "${OSfamilyName}." == "Debian." ];
+then
+   timestamp_action "searching for unmanaged distribution files"
+   find /etc -mount -type f -name "*\.dpkg-*" | while read fname
+   do
+      echo "DISTPKG_FILE=${fname}" >> ${LOGFILE}
+   done
+#   find /etc -mount -type f -name "*dpkg-dist" | while read fname
+#   do
+#      echo "DISTPKG_FILE=${fname}" >> ${LOGFILE}
+#   done
+#   find /etc -mount -type f -name "*dpkg-new" | while read fname
+#   do
+#      echo "DISTPKG_FILE=${fname}" >> ${LOGFILE}
+#   done
+#   find /etc -mount -type f -name "*dpkg-old" | while read fname
+#   do
+#      echo "DISTPKG_FILE=${fname}" >> ${LOGFILE}
+#   done
+#   find /etc -mount -type f -name "*dpkg-bak" | while read fname
+#   do
+#      echo "DISTPKG_FILE=${fname}" >> ${LOGFILE}
+#   done
 fi
 
 # ======================================================================

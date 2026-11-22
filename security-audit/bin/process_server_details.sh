@@ -100,7 +100,7 @@
 #      F.3 - sshd configuration checks
 #      F.4 - selinux configuration checks
 #      F.5 - last patched date within nn days (optional, only if MUST_PATCH_WITHIN_DAYS=nn in custom file)
-#      F.6 - rehel family collctions only check for rpmnew files
+#      F.6 - Unmanaged package config files
 #   G. Report on custom file used (if any)
 #   H. Firewall rule checks to determine if open ports in the firewall
 #      rules match ports actualy in use on the server
@@ -601,6 +601,11 @@
 #                   (1) If the collector was run on a rhel family server
 #                       it may have found .rpmnew files we need to
 #                       report on as the server admin should review those.
+# MID: 2026/11/22 - Version 0.30 - version unchanged
+#                   (1) If the collector was run on a debian family server
+#                       it may have found .dpkg-dist|new|old|bak files we need 
+#                       to report on as the server admin should review those.
+#                    todo: see if SunOS has an equivalent also
 #
 # ======================================================================
 # defaults that can be overridden by user supplied parameters
@@ -4707,7 +4712,7 @@ EOF
 #      F.3.5 - SSH listen address
 #      F.4 - selinux config checks
 #      F.5 - check last fate server was patched
-#      F.6 - rpmnew file checks (rhel family only)
+#      F.6 - Unmanaged package config files
 # ----------------------------------------------------------
 extract_appendix_f_files() {
    hostid="$1"
@@ -5133,14 +5138,30 @@ build_appendix_f() {
    rpmnew_count=`grep "^RPMNEW_FILE=" ${SRCDIR}/secaudit_${hostid}.txt | wc -l`
    if [ ${rpmnew_count} -gt 0 ];
    then
-      echo "<h2>F.6 - Unmanaged RPMNEW files</h2>" >> ${htmlfile}
+      echo "<h2>F.6 - Unmanaged package config files</h2>" >> ${htmlfile}
       echo "<p>There are ${rpmnew_count} .rpmnew files on the server. This indicates the server admin has not been managing package updates properly.</p>" >> ${htmlfile}
       echo "<p><span style=\"color:red;\">alert count incremented: changes to supplied package config files need to be reviewed as they may contain new features or security parameters</span>.</p>" >> ${htmlfile}
       inc_counter ${hostid} alert_count
-      log_alert_detail ${hostid} "Server has unmanaged rpmnew files"
+      log_alert_detail ${hostid} "Server has unmanaged distribution config files"
       echo "<p>These are the .rpmnew files found, investigate these and merge any important changes into the servers customised files.</p>" >> ${htmlfile}
       echo "<pre>" >> ${htmlfile}
       grep "^RPMNEW_FILE=" ${SRCDIR}/secaudit_${hostid}.txt | awk -F\= {'print $2'} >> ${htmlfile}
+      echo "</pre>" >> ${htmlfile}
+   fi
+
+   # Any .pkg-xxx files found ?. We collect those if the collector was run on
+   # a debian family server
+   distfile_count=`grep "^DISTPKG_FILE=" ${SRCDIR}/secaudit_${hostid}.txt | wc -l`
+   if [ ${distfile_count} -gt 0 ];
+   then
+      echo "<h2>F.6 - Unmanaged package config files</h2>" >> ${htmlfile}
+      echo "<p>There are ${distfile_count} unmanaged distribution config files on the server. This indicates the server admin has not been managing package updates properly.</p>" >> ${htmlfile}
+      echo "<p><span style=\"color:red;\">alert count incremented: changes to supplied package config files need to be reviewed as they may contain new features or security parameters</span>.</p>" >> ${htmlfile}
+      inc_counter ${hostid} alert_count
+      log_alert_detail ${hostid} "Server has unmanaged distribution config files"
+      echo "<p>These are the files found, investigate these and merge any important changes into the servers customised files.</p>" >> ${htmlfile}
+      echo "<pre>" >> ${htmlfile}
+      grep "^DISTPKG_FILE=" ${SRCDIR}/secaudit_${hostid}.txt | awk -F\= {'print $2'} >> ${htmlfile}
       echo "</pre>" >> ${htmlfile}
    fi
 
