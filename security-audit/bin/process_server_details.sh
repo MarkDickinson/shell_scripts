@@ -5139,11 +5139,11 @@ build_appendix_f() {
    if [ ${rpmnew_count} -gt 0 ];
    then
       echo "<h2>F.6 - Unmanaged package config files</h2>" >> ${htmlfile}
-      echo "<p>There are ${rpmnew_count} .rpmnew files on the server. This indicates the server admin has not been managing package updates properly.</p>" >> ${htmlfile}
-      echo "<p><span style=\"color:red;\">alert count incremented: changes to supplied package config files need to be reviewed as they may contain new features or security parameters</span>.</p>" >> ${htmlfile}
+      echo "<p>There are ${rpmnew_count} .rpmnew + rpmsave files on the server. This indicates the server admin has not been managing package updates properly.</p>" >> ${htmlfile}
+      echo "<p><span style=\"color:red;\">alert count incremented: changes to supplied package config files need to be reviewed as they may contain new features or security parameters</span>. Only one alert for the list as many will not be critical, but must be checked.</p>" >> ${htmlfile}
       inc_counter ${hostid} alert_count
       log_alert_detail ${hostid} "Server has unmanaged distribution config files"
-      echo "<p>These are the .rpmnew files found, investigate these and merge any important changes into the servers customised files.</p>" >> ${htmlfile}
+      echo "<p>For .rpmnew files found investigate these and merge any important changes into the servers customised files. The .rpmsave files may contain custmisations made you may want to merge back into the main files that moved these aside.</p>" >> ${htmlfile}
       echo "<pre>" >> ${htmlfile}
       grep "^RPMNEW_FILE=" ${SRCDIR}/secaudit_${hostid}.txt | awk -F\= {'print $2'} >> ${htmlfile}
       echo "</pre>" >> ${htmlfile}
@@ -5160,6 +5160,7 @@ build_appendix_f() {
       inc_counter ${hostid} alert_count
       log_alert_detail ${hostid} "Server has unmanaged distribution config files"
       echo "<p>These are the files found, investigate these and merge any important changes into the servers customised files.</p>" >> ${htmlfile}
+      echo "<p>pkg-dist files are new ones you may want to merge extra features in your customised ones from, pkg-old|pkg-bak are copies of what you may have customised and may need to merge customisations back into the main files.</p>" >> ${htmlfile}
       echo "<pre>" >> ${htmlfile}
       grep "^DISTPKG_FILE=" ${SRCDIR}/secaudit_${hostid}.txt | awk -F\= {'print $2'} >> ${htmlfile}
       echo "</pre>" >> ${htmlfile}
